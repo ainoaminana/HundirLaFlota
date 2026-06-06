@@ -1,5 +1,4 @@
 
-
 namespace UndirLaFlota.Juego;
 
 public class Tablero

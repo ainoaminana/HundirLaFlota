@@ -4,68 +4,187 @@ namespace UndirLaFlota
 {
     public partial class MainPage : ContentPage
     {
-        private Tablero tab;
+        // Dos tableros lógicos
+        private Tablero tabRival;   // El de la máquina (donde dispara el jugador)
+        private Tablero tabJugador; // El del jugador (donde dispara la máquina)
+        
+        // Matriz de botones para poder pintar los disparos de la máquina en tu tablero
+        private Button[,] botonesJugador = new Button[10, 10];
+        
+        private int contadorDisparos = 0;
+        private int contadorAciertos = 0;
+        private Random random = new Random();
+
         public MainPage()
         {
-            tab = new Tablero();
             InitializeComponent();
+            
+            // Configurar dinámicamente las dimensiones de las celdas en C# para ahorrar espacio en XAML
+            ConfigurarDimensionesGrid(TableroGrid, 35);
+            ConfigurarDimensionesGrid(TableroJugadorGrid, 25); // Tu tablero es más pequeño para que quepa bien
 
-            for (int i = 0; i < tab.Dim; i++)
+            InicializarJuego();
+        }
+
+        private void ConfigurarDimensionesGrid(Grid grid, int size)
+        {
+            grid.RowDefinitions.Clear();
+            grid.ColumnDefinitions.Clear();
+            for (int i = 0; i < 11; i++)
             {
-                for (int j = 0; j < tab.Dim; j++)
+                grid.RowDefinitions.Add(new RowDefinition { Height = size });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = size });
+            }
+        }
+
+        private void InicializarJuego()
+        {
+            // Creamos las dos lógicas de juego independientes
+            tabRival = new Tablero();
+            tabJugador = new Tablero();
+
+            contadorDisparos = 0;
+            contadorAciertos = 0;
+            LblDisparos.Text = "0";
+            LblAciertos.Text = "0";
+
+            TableroGrid.Children.Clear();
+            TableroJugadorGrid.Children.Clear();
+
+            // Rellenar etiquetas de coordenadas para ambos tableros
+            PintarCoordenadas(TableroGrid);
+            PintarCoordenadas(TableroJugadorGrid);
+
+            // Generar ambos tableros visuales
+            for (int i = 0; i < 10; i++)
+            {
+                for (int j = 0; j < 10; j++)
                 {
-                    String Txt = tab.TableroList[i][j].ToString();
-                    if (Txt.Equals("2"))
+                    // 1. Botón para atacar al Rival
+                    var btnRival = new Button
                     {
-                        Txt = "0";
-                    }
-                    var button = new Button
-                    {
-                        Text = Txt,
+                        BackgroundColor = Color.FromRgb(34, 87, 122),
                         CommandParameter = new Tuple<int, int>(i, j)
                     };
-
-                    button.Clicked += (sender, e) =>
+                    btnRival.Clicked += (sender, e) =>
                     {
-
                         var btn = sender as Button;
-                        var position = (Tuple<int, int>)btn.CommandParameter;
-                        int row = position.Item1;
-                        int column = position.Item2;
-
-                        // Función que deseas ejecutar
-                        Seleccion(btn, row, column);
+                        var pos = (Tuple<int, int>)btn.CommandParameter;
+                        SeleccionJugador(btn, pos.Item1, pos.Item2);
                     };
+                    TableroGrid.Add(btnRival, i + 1, j + 1);
 
-                    TableroGrid.Add(button, i + 1, j + 1);
-
-
+                    // 2. Botón de visualización de nuestra flota (No clickeable por el usuario)
+                    var btnJugador = new Button
+                    {
+                        IsEnabled = false, // El usuario no puede pulsar su propio tablero
+                        // Si en la lógica interna hay un barco (valor 2), te lo pintamos en verde para que veas tus barcos
+                        BackgroundColor = tabJugador.TableroList[i][j] == 2 ? Color.FromRgb(46, 117, 89) : Color.FromRgb(20, 24, 46)
+                    };
+                    botonesJugador[i, j] = btnJugador; // Guardamos la referencia para que la IA lo pueda pintar luego
+                    TableroJugadorGrid.Add(btnJugador, i + 1, j + 1);
                 }
             }
         }
 
-        public void Seleccion(Button btn, int row, int column)
+        private void PintarCoordenadas(Grid grid)
         {
-            String str = tab.Jugada(row, column);
-            if (str == null)
+            string[] letras = { "A", "B", "C", "D", "E", "F", "G", "H", "I", "J" };
+            for (int i = 0; i < 10; i++)
             {
-
-            }
-            else if (str.Equals("Agua"))
-            {
-                btn.Text = "1";
-            }
-            else if (str.Equals("Tocado"))
-            {
-                btn.Text = "3";
-            }
-            
-            else if (str.Equals("Partida finalizada"))
-            {
-                DisplayAlert("Partidad", "Partida Finalizada!!", "OK");
+                grid.Add(new Label { Text = letras[i], HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center, TextColor = Colors.White, FontSize = 10 }, 0, i + 1);
+                grid.Add(new Label { Text = (i + 1).ToString(), HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center, TextColor = Colors.White, FontSize = 10 }, i + 1, 0);
             }
         }
 
+        // TU DISPARO CONTRA LA MÁQUINA
+        public void SeleccionJugador(Button btn, int row, int column)
+        {
+            string str = tabRival.Jugada(row, column);
+            if (str == null) return;
 
+            contadorDisparos++;
+            LblDisparos.Text = contadorDisparos.ToString();
+            btn.IsEnabled = false;
+
+            if (str.Equals("Agua"))
+            {
+                btn.Text = "💧";
+                btn.BackgroundColor = Color.FromRgb(128, 207, 224);
+                
+                // Si tú fallas o disparas, ahora le toca a la máquina contratacar
+                TurnoMaquina();
+            }
+            else if (str.Equals("Tocado"))
+            {
+                contadorAciertos++;
+                LblAciertos.Text = contadorAciertos.ToString();
+                btn.Text = "💥";
+                btn.BackgroundColor = Color.FromRgb(230, 57, 70);
+                
+                // Sigue siendo tu turno o dispara la máquina (según reglas normales, aquí hacemos que juegue la IA tras de ti)
+                TurnoMaquina();
+            }
+            else if (str.Equals("Partida finalizada"))
+            {
+                btn.Text = "💥";
+                btn.BackgroundColor = Color.FromRgb(230, 57, 70);
+                DisplayAlert("¡VICTORIA!", "¡Has hundido toda la flota enemiga antes que la IA!", "OK");
+                DeshabilitarTodoElTablero();
+            }
+        }
+
+        // EL DISPARO DE LA MÁQUINA CONTRA TI
+        private void TurnoMaquina()
+        {
+            bool disparoValido = false;
+
+            while (!disparoValido)
+            {
+                int x = random.Next(0, 10);
+                int y = random.Next(0, 10);
+
+                // Forzamos a la máquina a ejecutar su jugada en nuestro tablero lógico
+                string resultadoIA = tabJugador.Jugada(x, y);
+
+                // Si devuelve null es que la IA ya había disparado ahí, el bucle "while" buscará otra casilla
+                if (resultadoIA != null)
+                {
+                    disparoValido = true;
+                    Button btnAfectado = botonesJugador[x, y];
+
+                    if (resultadoIA.Equals("Agua"))
+                    {
+                        btnAfectado.Text = "💧";
+                        btnAfectado.BackgroundColor = Colors.DarkBlue;
+                    }
+                    else if (resultadoIA.Equals("Tocado"))
+                    {
+                        btnAfectado.Text = "💥";
+                        btnAfectado.BackgroundColor = Colors.Purple;
+                    }
+                    else if (resultadoIA.Equals("Partida finalizada"))
+                    {
+                        btnAfectado.Text = "💥";
+                        btnAfectado.BackgroundColor = Colors.Purple;
+                        DisplayAlert("DERROTA", "La máquina ha destruido todos tus barcos. ¡Has perdido!", "Aceptar");
+                        DeshabilitarTodoElTablero();
+                    }
+                }
+            }
+        }
+
+        private void DeshabilitarTodoElTablero()
+        {
+            foreach (var child in TableroGrid.Children)
+            {
+                if (child is Button btn) btn.IsEnabled = false;
+            }
+        }
+
+        private void BtnReiniciar_Clicked(object sender, EventArgs e)
+        {
+            InicializarJuego();
+        }
     }
 }
