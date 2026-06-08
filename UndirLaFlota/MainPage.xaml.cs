@@ -1,212 +1,264 @@
-﻿using UndirLaFlota.Juego;
+﻿using System;
+using Microsoft.Maui.Controls;
+using Microsoft.Maui.Graphics;
+using UndirLaFlota.Juego;
 
-namespace UndirLaFlota
+namespace UndirLaFlota;
+
+public partial class MainPage : ContentPage
 {
-    public partial class MainPage : ContentPage
+    private Tablero tabRival;
+    private Tablero tabJugador;
+    private Button[,] botonesJugador = new Button[10, 10];
+    private Image[,] imagenesJugador = new Image[10, 10];
+    private Image[,] imagenesRival = new Image[10, 10];
+
+    private int contadorDisparos = 0;
+    private int contadorAciertos = 0;
+    private Random random = new Random();
+
+    public MainPage()
     {
-        // Dos tableros lógicos
-        private Tablero tabRival;   // El de la máquina (donde dispara el jugador)
-        private Tablero tabJugador; // El del jugador (donde dispara la máquina)
-        
-        // Matriz de botones para poder pintar los disparos de la máquina en el tablero del jugador
-        private Button[,] botonesJugador = new Button[10, 10];
-        
-        private int contadorDisparos = 0;
-        private int contadorAciertos = 0;
-        private Random random = new Random();
+        InitializeComponent();
 
-        public MainPage()
+        ConfigurarDimensionesGrid(TableroGrid, 35);
+        ConfigurarDimensionesGrid(TableroJugadorGrid, 25);
+
+        InicializarJuego();
+    }
+
+    private void ConfigurarDimensionesGrid(Grid grid, int size)
+    {
+        grid.RowDefinitions.Clear();
+        grid.ColumnDefinitions.Clear();
+
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        for (int i = 0; i < 10; i++)
         {
-            InitializeComponent();
-            
-            // Configurar dinámicamente las dimensiones de las celdas en C# para ahorrar espacio en XAML
-            ConfigurarDimensionesGrid(TableroGrid, 35);
-            ConfigurarDimensionesGrid(TableroJugadorGrid, 25); // El tablero del jugador es más pequeño para que quepa bien
-
-            InicializarJuego();
+            grid.RowDefinitions.Add(new RowDefinition { Height = size });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = size });
         }
+    }
 
-        private void ConfigurarDimensionesGrid(Grid grid, int size)
+    // Inicializa los objetos lógicos y monta dinámicamente las celdas del Grid visual
+    private void InicializarJuego()
+    {
+        tabRival = new Tablero();
+        tabJugador = new Tablero();
+
+        contadorDisparos = 0;
+        contadorAciertos = 0;
+        LblDisparos.Text = "0";
+        LblAciertos.Text = "0";
+
+        TableroGrid.Children.Clear();
+        TableroJugadorGrid.Children.Clear();
+
+        PintarCoordenadas(TableroGrid);
+        PintarCoordenadas(TableroJugadorGrid);
+
+        for (int i = 0; i < 10; i++)
         {
-            grid.RowDefinitions.Clear();
-            grid.ColumnDefinitions.Clear();
-            for (int i = 0; i < 11; i++)
+            for (int j = 0; j < 10; j++)
             {
-                grid.RowDefinitions.Add(new RowDefinition { Height = size });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = size });
+                // Configuración y montaje preventivo del Radar Rival (En la sombra)
+                var gridContenedorRival = new Grid { Padding = 0, Margin = 0 };
+                var imgRivalBase = new Image
+                {
+                    Aspect = Aspect.AspectFill,
+                    HorizontalOptions = LayoutOptions.Fill,
+                    VerticalOptions = LayoutOptions.Fill
+                };
+
+                if (tabRival.TableroList[i][j] >= 2)
+                {
+                    string datosImagenEnemiga = tabRival.TableroImagenes[i, j];
+                    string[] partes = datosImagenEnemiga.Split('_');
+
+                    string tamano = partes[0];
+                    string trozo = partes[1];
+                    int esHorizontal = int.Parse(partes[2]);
+
+                    imgRivalBase.Source = ImageSource.FromFile($"empire_{tamano}_{trozo}.png");
+
+                    if (esHorizontal == 0)
+                    {
+                        imgRivalBase.Rotation = 90;
+                    }
+                }
+                else
+                {
+                    imgRivalBase.Source = ImageSource.FromFile("transparent_casilla.png");
+                }
+
+                // Botón de máscara (Capa opaca de protección visual)
+                var btnRival = new Button
+                {
+                    BackgroundColor = Color.FromRgb(25, 35, 45),
+                    BorderColor = Color.FromRgb(56, 163, 165),
+                    BorderWidth = 0.5,
+                    Padding = 0,
+                    Margin = 0,
+                    CornerRadius = 0,
+                    CommandParameter = new Tuple<int, int>(i, j)
+                };
+
+                btnRival.Clicked += (sender, e) =>
+                {
+                    var btn = sender as Button;
+                    var pos = (Tuple<int, int>)btn.CommandParameter;
+                    SeleccionJugador(btn, imgRivalBase, pos.Item1, pos.Item2);
+                };
+
+                gridContenedorRival.Children.Add(imgRivalBase);
+                gridContenedorRival.Children.Add(btnRival);
+
+                imagenesRival[i, j] = imgRivalBase;
+                TableroGrid.Add(gridContenedorRival, j + 1, i + 1);
+
+                // Configuración y visualización de la Flota Aliada del Jugador
+                var imgJugador = new Image
+                {
+                    Aspect = Aspect.AspectFill,
+                    Source = ImageSource.FromFile("transparent_casilla.png"),
+                    HorizontalOptions = LayoutOptions.Fill,
+                    VerticalOptions = LayoutOptions.Fill
+                };
+
+                if (tabJugador.TableroList[i][j] >= 2)
+                {
+                    string datosImagen = tabJugador.TableroImagenes[i, j];
+                    string[] partes = datosImagen.Split('_');
+
+                    string tamano = partes[0];
+                    string trozo = partes[1];
+                    int esHorizontal = int.Parse(partes[2]);
+
+                    imgJugador.Source = ImageSource.FromFile($"rebel_{tamano}_{trozo}.png");
+
+                    if (esHorizontal == 0)
+                    {
+                        imgJugador.Rotation = 90;
+                    }
+                }
+
+                imagenesJugador[i, j] = imgJugador;
+                TableroJugadorGrid.Add(imgJugador, j + 1, i + 1);
             }
         }
+    }
 
-        private void InicializarJuego()
+    // Dibuja los índices de las coordenadas utilizando fuentes monoespaciadas y en negrita
+    private void PintarCoordenadas(Grid grid)
+    {
+        string[] letras = { "A", "B", "C", "D", "E", "F", "G", "H", "I", "J" };
+        for (int i = 0; i < 10; i++)
         {
-            // Crea las dos lógicas de juego independientes
-            tabRival = new Tablero();
-            tabJugador = new Tablero();
+            grid.Add(new Label { Text = letras[i], HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center, TextColor = Colors.White, FontSize = 11, FontAttributes = FontAttributes.Bold, FontFamily = "Courier New" }, 0, i + 1);
+            grid.Add(new Label { Text = (i + 1).ToString(), HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center, TextColor = Colors.White, FontSize = 11, FontAttributes = FontAttributes.Bold, FontFamily = "Courier New" }, i + 1, 0);
+        }
+    }
 
-            contadorDisparos = 0;
-            contadorAciertos = 0;
-            LblDisparos.Text = "0";
-            LblAciertos.Text = "0";
+    // Gestiona las interacciones tácticas, contadores, alertas y efectos de audio del Jugador
+    public void SeleccionJugador(Button btn, Image imgRival, int row, int column)
+    {
+        string str = tabRival.Jugada(row, column);
+        if (str == null) return;
 
-            TableroGrid.Children.Clear();
-            TableroJugadorGrid.Children.Clear();
+        contadorDisparos++;
+        LblDisparos.Text = contadorDisparos.ToString();
 
-            // Rellenar etiquetas de coordenadas para ambos tableros
-            PintarCoordenadas(TableroGrid);
-            PintarCoordenadas(TableroJugadorGrid);
+        btn.IsEnabled = false;
+        btn.Opacity = 0;
+        btn.BackgroundColor = Colors.Transparent;
+        btn.BorderWidth = 0;
 
-            // Generar ambos tableros visuales
-            for (int i = 0; i < 10; i++)
+        if (str.Equals("Agua"))
+        {
+            imgRival.Source = ImageSource.FromFile("laser_fallido.png");
+            Console.Beep(400, 150);
+            TurnoMaquina();
+        }
+        else if (str.Equals("Tocado") || str.Equals("¡Hundido!"))
+        {
+            contadorAciertos++;
+            LblAciertos.Text = contadorAciertos.ToString();
+            Console.Beep(1200, 200);
+
+            if (str.Equals("¡Hundido!"))
             {
-                for (int j = 0; j < 10; j++)
-                {
-                    // 1. Botón para atacar al Rival
-                    var btnRival = new Button
-                    {
-                        BackgroundColor = Color.FromRgb(34, 87, 122),
-                        CommandParameter = new Tuple<int, int>(i, j)
-                    };
-                    btnRival.Clicked += (sender, e) =>
-                    {
-                        var btn = sender as Button;
-                        var pos = (Tuple<int, int>)btn.CommandParameter;
-                        SeleccionJugador(btn, pos.Item1, pos.Item2);
-                    };
-                    TableroGrid.Add(btnRival, i + 1, j + 1);
+                DisplayAlert("¡SISTEMA DESTRUIDO!", "¡Has derribado una nave del Imperio Galáctico!", "¡Por la Alianza!");
+            }
 
-                    // 2. Botón de visualización de la flota del jugador (No clickeable por el usuario)
-                    var btnJugador = new Button
+            TurnoMaquina();
+        }
+        else if (str.Equals("Partida finalizada"))
+        {
+            Console.Beep(1500, 500);
+            DisplayAlert("¡VICTORIA EN LA GALAXIA!", "Has derrotado a toda la flota del Emperador. ¡La galaxia está a salvo!", "OK");
+            DeshabilitarTodoElTablero();
+        }
+    }
+
+    // Controla los disparos automáticos del oponente con simulación de impacto visual
+    private void TurnoMaquina()
+    {
+        bool disparoValido = false;
+
+        while (!disparoValido)
+        {
+            int x = random.Next(0, 10);
+            int y = random.Next(0, 10);
+
+            string resultadoIA = tabJugador.Jugada(x, y);
+
+            if (resultadoIA != null)
+            {
+                disparoValido = true;
+                Image imgAfectada = imagenesJugador[x, y];
+
+                if (resultadoIA.Equals("Agua"))
+                {
+                    imgAfectada.Source = ImageSource.FromFile("laser_fallido.png");
+                    imgAfectada.Opacity = 1.0;
+                }
+                else if (resultadoIA.Equals("Tocado") || resultadoIA.Equals("¡Hundido!"))
+                {
+                    imgAfectada.Opacity = 0.2;
+
+                    if (resultadoIA.Equals("¡Hundido!"))
                     {
-                        IsEnabled = false,
-                        // Para que pinte todos los barcos con IDs (2, 3, 4, 5, 6)
-                        BackgroundColor = tabJugador.TableroList[i][j] >= 2 ? Color.FromRgb(46, 117, 89) : Color.FromRgb(20, 24, 46)
-                    };
-                    botonesJugador[i, j] = btnJugador; // Guarda la referencia para que la IA lo pueda pintar luego
-                    TableroJugadorGrid.Add(btnJugador, i + 1, j + 1);
+                        DisplayAlert("¡ALERTA!", "El Imperio ha destruido una de nuestras naves.", "Evacuar");
+                    }
+                }
+                else if (resultadoIA.Equals("Partida finalizada"))
+                {
+                    imgAfectada.Opacity = 0.1;
+                    DisplayAlert("DERROTA", "La flota imperial ha destruido la base rebelde. Has perdido.", "Aceptar");
+                    DeshabilitarTodoElTablero();
                 }
             }
         }
+    }
 
-        private void PintarCoordenadas(Grid grid)
+    private void DeshabilitarTodoElTablero()
+    {
+        foreach (var child in TableroGrid.Children)
         {
-            string[] letras = { "A", "B", "C", "D", "E", "F", "G", "H", "I", "J" };
-            for (int i = 0; i < 10; i++)
+            if (child is Grid g)
             {
-                grid.Add(new Label { Text = letras[i], HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center, TextColor = Colors.White, FontSize = 10 }, 0, i + 1);
-                grid.Add(new Label { Text = (i + 1).ToString(), HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center, TextColor = Colors.White, FontSize = 10 }, i + 1, 0);
-            }
-        }
-
-        public void SeleccionJugador(Button btn, int row, int column)
-        {
-            string str = tabRival.Jugada(row, column);
-            if (str == null) return;
-
-            contadorDisparos++;
-            LblDisparos.Text = contadorDisparos.ToString();
-            btn.IsEnabled = false;
-
-            if (str.Equals("Agua"))
-            {
-                btn.Text = "💧";
-                btn.BackgroundColor = Color.FromRgb(128, 207, 224);
-                
-                // Si el jugador dispara o falla, es el turno de la máquina
-                TurnoMaquina();
-            }
-            else if (str.Equals("Tocado"))
-            {
-                contadorAciertos++;
-                LblAciertos.Text = contadorAciertos.ToString();
-                btn.Text = "💥";
-                btn.BackgroundColor = Color.FromRgb(230, 57, 70);
-                
-                TurnoMaquina();
-            }
-            else if (str.Equals("Partida finalizada"))
-            {
-                btn.Text = "💥";
-                btn.BackgroundColor = Color.FromRgb(230, 57, 70);
-                DisplayAlert("¡VICTORIA!", "¡Has hundido toda la flota enemiga antes que la IA!", "OK");
-                DeshabilitarTodoElTablero();
-            }
-            else if (str.Equals("¡Hundido!"))
-            {
-                contadorAciertos++;
-                LblAciertos.Text = contadorAciertos.ToString();
-                btn.Text = "💀";
-                btn.BackgroundColor = Color.FromRgb(110, 13, 22);
-
-                DisplayAlert("¡Buen disparo!", "¡Has hundido un barco enemigo!", "Continuar");
-
-                TurnoMaquina();
-            }
-            else if (str.Equals("Partida finalizada"))
-            {
-                btn.Text = "💀";
-                btn.BackgroundColor = Color.FromRgb(110, 13, 22);
-                DisplayAlert("¡VICTORIA!", "¡Has hundido toda la flota enemiga antes que la IA!", "OK");
-                DeshabilitarTodoElTablero();
-            }
-        }
-
-        private void TurnoMaquina()
-        {
-            bool disparoValido = false;
-
-            while (!disparoValido)
-            {
-                int x = random.Next(0, 10);
-                int y = random.Next(0, 10);
-
-                // Fuerza a la máquina a ejecutar su jugada en el tablero del usuario
-                string resultadoIA = tabJugador.Jugada(x, y);
-
-                // Si devuelve null es que la IA ya había disparado ahí, el bucle "while" buscará otra casilla
-                if (resultadoIA != null)
+                foreach (var gChild in g.Children)
                 {
-                    disparoValido = true;
-                    Button btnAfectado = botonesJugador[x, y];
-
-                    if (resultadoIA.Equals("Agua"))
-                    {
-                        btnAfectado.Text = "💧";
-                        btnAfectado.BackgroundColor = Colors.DarkBlue;
-                    }
-                    else if (resultadoIA.Equals("Tocado"))
-                    {
-                        btnAfectado.Text = "💥";
-                        btnAfectado.BackgroundColor = Colors.Purple;
-                    }
-                    else if (resultadoIA.Equals("¡Hundido!"))
-                    {
-                        btnAfectado.Text = "💀";
-                        btnAfectado.BackgroundColor = Colors.Purple;
-
-                        DisplayAlert("¡Oh no!", "¡El enemigo ha hundido uno de tus barcos!", "Continuar");
-                    }
-                    else if (resultadoIA.Equals("Partida finalizada"))
-                    {
-                        btnAfectado.Text = "💀";
-                        btnAfectado.BackgroundColor = Colors.Purple;
-                        DisplayAlert("DERROTA", "El enemigo ha destruido todos tus barcos. ¡Has perdido!", "Aceptar");
-                        DeshabilitarTodoElTablero();
-                    }
+                    if (gChild is Button btn) btn.IsEnabled = false;
                 }
             }
         }
+    }
 
-        private void DeshabilitarTodoElTablero()
-        {
-            foreach (var child in TableroGrid.Children)
-            {
-                if (child is Button btn) btn.IsEnabled = false;
-            }
-        }
-
-        private void BtnReiniciar_Clicked(object sender, EventArgs e)
-        {
-            InicializarJuego();
-        }
+    private void BtnReiniciar_Clicked(object sender, EventArgs e)
+    {
+        InicializarJuego();
     }
 }
