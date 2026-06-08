@@ -8,7 +8,7 @@ namespace UndirLaFlota
         private Tablero tabRival;   // El de la máquina (donde dispara el jugador)
         private Tablero tabJugador; // El del jugador (donde dispara la máquina)
         
-        // Matriz de botones para poder pintar los disparos de la máquina en tu tablero
+        // Matriz de botones para poder pintar los disparos de la máquina en el tablero del jugador
         private Button[,] botonesJugador = new Button[10, 10];
         
         private int contadorDisparos = 0;
@@ -21,7 +21,7 @@ namespace UndirLaFlota
             
             // Configurar dinámicamente las dimensiones de las celdas en C# para ahorrar espacio en XAML
             ConfigurarDimensionesGrid(TableroGrid, 35);
-            ConfigurarDimensionesGrid(TableroJugadorGrid, 25); // Tu tablero es más pequeño para que quepa bien
+            ConfigurarDimensionesGrid(TableroJugadorGrid, 25); // El tablero del jugador es más pequeño para que quepa bien
 
             InicializarJuego();
         }
@@ -39,7 +39,7 @@ namespace UndirLaFlota
 
         private void InicializarJuego()
         {
-            // Creamos las dos lógicas de juego independientes
+            // Crea las dos lógicas de juego independientes
             tabRival = new Tablero();
             tabJugador = new Tablero();
 
@@ -74,14 +74,14 @@ namespace UndirLaFlota
                     };
                     TableroGrid.Add(btnRival, i + 1, j + 1);
 
-                    // 2. Botón de visualización de nuestra flota (No clickeable por el usuario)
+                    // 2. Botón de visualización de la flota del jugador (No clickeable por el usuario)
                     var btnJugador = new Button
                     {
-                        IsEnabled = false, // El usuario no puede pulsar su propio tablero
-                        // Si en la lógica interna hay un barco (valor 2), te lo pintamos en verde para que veas tus barcos
-                        BackgroundColor = tabJugador.TableroList[i][j] == 2 ? Color.FromRgb(46, 117, 89) : Color.FromRgb(20, 24, 46)
+                        IsEnabled = false,
+                        // Para que pinte todos los barcos con IDs (2, 3, 4, 5, 6)
+                        BackgroundColor = tabJugador.TableroList[i][j] >= 2 ? Color.FromRgb(46, 117, 89) : Color.FromRgb(20, 24, 46)
                     };
-                    botonesJugador[i, j] = btnJugador; // Guardamos la referencia para que la IA lo pueda pintar luego
+                    botonesJugador[i, j] = btnJugador; // Guarda la referencia para que la IA lo pueda pintar luego
                     TableroJugadorGrid.Add(btnJugador, i + 1, j + 1);
                 }
             }
@@ -97,7 +97,6 @@ namespace UndirLaFlota
             }
         }
 
-        // TU DISPARO CONTRA LA MÁQUINA
         public void SeleccionJugador(Button btn, int row, int column)
         {
             string str = tabRival.Jugada(row, column);
@@ -112,7 +111,7 @@ namespace UndirLaFlota
                 btn.Text = "💧";
                 btn.BackgroundColor = Color.FromRgb(128, 207, 224);
                 
-                // Si tú fallas o disparas, ahora le toca a la máquina contratacar
+                // Si el jugador dispara o falla, es el turno de la máquina
                 TurnoMaquina();
             }
             else if (str.Equals("Tocado"))
@@ -122,7 +121,6 @@ namespace UndirLaFlota
                 btn.Text = "💥";
                 btn.BackgroundColor = Color.FromRgb(230, 57, 70);
                 
-                // Sigue siendo tu turno o dispara la máquina (según reglas normales, aquí hacemos que juegue la IA tras de ti)
                 TurnoMaquina();
             }
             else if (str.Equals("Partida finalizada"))
@@ -132,9 +130,26 @@ namespace UndirLaFlota
                 DisplayAlert("¡VICTORIA!", "¡Has hundido toda la flota enemiga antes que la IA!", "OK");
                 DeshabilitarTodoElTablero();
             }
+            else if (str.Equals("¡Hundido!"))
+            {
+                contadorAciertos++;
+                LblAciertos.Text = contadorAciertos.ToString();
+                btn.Text = "💀";
+                btn.BackgroundColor = Color.FromRgb(110, 13, 22);
+
+                DisplayAlert("¡Buen disparo!", "¡Has hundido un barco enemigo!", "Continuar");
+
+                TurnoMaquina();
+            }
+            else if (str.Equals("Partida finalizada"))
+            {
+                btn.Text = "💀";
+                btn.BackgroundColor = Color.FromRgb(110, 13, 22);
+                DisplayAlert("¡VICTORIA!", "¡Has hundido toda la flota enemiga antes que la IA!", "OK");
+                DeshabilitarTodoElTablero();
+            }
         }
 
-        // EL DISPARO DE LA MÁQUINA CONTRA TI
         private void TurnoMaquina()
         {
             bool disparoValido = false;
@@ -144,7 +159,7 @@ namespace UndirLaFlota
                 int x = random.Next(0, 10);
                 int y = random.Next(0, 10);
 
-                // Forzamos a la máquina a ejecutar su jugada en nuestro tablero lógico
+                // Fuerza a la máquina a ejecutar su jugada en el tablero del usuario
                 string resultadoIA = tabJugador.Jugada(x, y);
 
                 // Si devuelve null es que la IA ya había disparado ahí, el bucle "while" buscará otra casilla
@@ -163,11 +178,18 @@ namespace UndirLaFlota
                         btnAfectado.Text = "💥";
                         btnAfectado.BackgroundColor = Colors.Purple;
                     }
+                    else if (resultadoIA.Equals("¡Hundido!"))
+                    {
+                        btnAfectado.Text = "💀";
+                        btnAfectado.BackgroundColor = Colors.Purple;
+
+                        DisplayAlert("¡Oh no!", "¡El enemigo ha hundido uno de tus barcos!", "Continuar");
+                    }
                     else if (resultadoIA.Equals("Partida finalizada"))
                     {
-                        btnAfectado.Text = "💥";
+                        btnAfectado.Text = "💀";
                         btnAfectado.BackgroundColor = Colors.Purple;
-                        DisplayAlert("DERROTA", "La máquina ha destruido todos tus barcos. ¡Has perdido!", "Aceptar");
+                        DisplayAlert("DERROTA", "El enemigo ha destruido todos tus barcos. ¡Has perdido!", "Aceptar");
                         DeshabilitarTodoElTablero();
                     }
                 }

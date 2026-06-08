@@ -29,36 +29,56 @@ public class Tablero
         GenerarTablero();
     }
 
-    public void GenerarTablero()
+    private void TableroLimpio()
     {
-        foreach (int i in Barcos)
+        aciertos = 0;
+        // Vacia la lista por completo para que no se acumulen filas 
+        // de partidas anteriores en la memoria
+        TableroList.Clear();
+
+        for (int i = 0; i < Dim; i++)
         {
-            GenerarBarco(i);
+            TableroList.Add(new List<int>());
+            for (int j = 0; j < Dim; j++)
+            {
+                TableroList[i].Add(0);
+            }
         }
     }
 
-    private void GenerarBarco(int tamano)
+    public void GenerarTablero()
+    {
+        // Usa un ID para diferenciar cada barco
+        int idBarco = 2;
+        foreach (int i in Barcos)
+        {
+            GenerarBarco(i, idBarco);
+            idBarco++; // Cada barco tendrá su propio número único
+        }
+    }
+
+    private void GenerarBarco(int tamano, int idBarco)
     {
         Random random = new Random();
-        int x=0; 
-        int y=0; 
-        int dir=0;
-        int P_x=0;
-        int P_y=0;
+        int x = 0;
+        int y = 0;
+        int dir = 0;
+        int P_x = 0;
+        int P_y = 0;
         bool entra = false;
         int pos;
         while (!entra)
         {
             entra = true;
-            x = random.Next(0, Dim); 
-            y = random.Next(0, Dim); 
-            dir = random.Next(0, 3);
+            x = random.Next(0, Dim);
+            y = random.Next(0, Dim);
+            dir = random.Next(0, 4);
             P_x = x;
             P_y = y;
             pos = 0;
-            while (pos<tamano)
+            while (pos < tamano)
             {
-                if (P_x<0 || P_x>=10 || P_y<0 || P_y>=10)
+                if (P_x < 0 || P_x >= 10 || P_y < 0 || P_y >= 10)
                 {
                     entra = false;
                     break;
@@ -71,18 +91,10 @@ public class Tablero
 
                 switch (dir)
                 {
-                    case 0:
-                        P_x++;
-                        break;
-                    case 1:
-                        P_x--;
-                        break;
-                    case 2:
-                        P_y++;
-                        break;
-                    case 3:
-                        P_y--;
-                        break;
+                    case 0: P_x++; break;
+                    case 1: P_x--; break;
+                    case 2: P_y++; break;
+                    case 3: P_y--; break;
                 }
                 pos++;
             }
@@ -92,69 +104,81 @@ public class Tablero
         if (entra)
         {
             pos = 0;
-            
-            while (pos<tamano)
+            while (pos < tamano)
             {
-                TableroList[P_x][P_y] = 2;
+                // Guarda el ID único de este barco en la matriz
+                TableroList[P_x][P_y] = idBarco;
                 switch (dir)
                 {
-                    case 0:
-                        P_x++;
-                        break;
-                    case 1:
-                        P_x--;
-                        break;
-                    case 2:
-                        P_y++;
-                        break;
-                    case 3:
-                        P_y--;
-                        break;
+                    case 0: P_x++; break;
+                    case 1: P_x--; break;
+                    case 2: P_y++; break;
+                    case 3: P_y--; break;
                 }
-                
                 pos++;
-            }
-        }
-    }
-
-    private void TableroLimpio()
-    {
-        aciertos = 0;
-        for (int i = 0; i < Dim; i++)
-        {
-            TableroList.Add(new List<int>());
-            for (int j = 0; j < Dim; j++)
-            {
-                TableroList[i].Add(0);
             }
         }
     }
 
     public String Jugada(int x, int y)
     {
-        if (TableroList[x][y] == 0)
+        int casilla = TableroList[x][y];
+
+        if (casilla == 0)
         {
             TableroList[x][y] = 1;
             return "Agua";
-        }else if (TableroList[x][y] == 1 || TableroList[x][y] == 3)
+        }
+        // Si es 1 (agua disparada) o negativo (barco ya tocado), no hace nada
+        else if (casilla == 1 || casilla < 0)
         {
             return null;
         }
-        else if (TableroList[x][y] == 2)
+        // Si es mayor o igual a 2, significa que hay un barco con un ID único
+        else if (casilla >= 2)
         {
-            aciertos ++;
-            TableroList[x][y] = 3;
-            if ( aciertos >= TotalPuntos )
+            aciertos++;
+
+            // Guarda el ID original del barco antes de cambiarlo
+            int idBarcoGolpeado = TableroList[x][y];
+
+            // Convierte el ID en negativo (ej: si era el barco 3, ahora es -3) para marcarlo como TOCADO
+            TableroList[x][y] = -idBarcoGolpeado;
+
+            if (aciertos >= TotalPuntos)
             {
                 return "Partida finalizada";
             }
+
+            // Comprueba si quedan partes de este barco específico en el tablero
+            if (EstaBarcoHundido(idBarcoGolpeado))
+            {
+                return "¡Hundido!";
+            }
+
             return "Tocado";
         }
-
-       
 
         return null;
     }
 
+    private bool EstaBarcoHundido(int idBarco)
+    {
+        // En lugar de hacer un escaneo complejo de vecinos que pueda fallar por los ejes cruzados de MAUI,
+        // simplemente recorre la matriz del tablero buscando si queda alguna casilla con el ID de este barco.
+        // Si queda algún número positivo idBarco, es que ese trozo sigue a flote.
+        for (int i = 0; i < Dim; i++)
+        {
+            for (int j = 0; j < Dim; j++)
+            {
+                if (TableroList[i][j] == idBarco)
+                {
+                    return false; // Se ha encontrado una parte intacta, por lo que no está hundido.
+                }
+            }
+        }
+        // Si recorre todo el tablero y no encuentra el ID positivo, está hundido
+        return true;
+    }
 
 }
