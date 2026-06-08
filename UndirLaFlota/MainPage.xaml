@@ -23,13 +23,13 @@
                     </StackLayout>
                 </Grid>
 
-                <Label Text="RADAR IMPERIAL" FontFamily="Courier New" CharacterSpacing="2" FontAttributes="Bold" TextColor="Orange" HorizontalOptions="Center" FontSize="20"/>
+                <Label Text="RADAR iMPERiAL" FontFamily="StarWarsFont" CharacterSpacing="2" FontAttributes="Bold" TextColor="Orange" HorizontalOptions="Center" FontSize="20"/>
 
                 <Grid x:Name="TableroGrid" RowSpacing="0" ColumnSpacing="0" HorizontalOptions="Center"/>
 
                 <BoxView HeightRequest="2" Color="DarkSlateBlue" Margin="0,5"/>
 
-                <Label Text="FLOTA REBELDE" FontFamily="Courier New" CharacterSpacing="2" FontAttributes="Bold" TextColor="LightBlue" HorizontalOptions="Center" FontSize="20"/>
+                <Label Text="FLoTA REBELDE" FontFamily="StarWarsFont" CharacterSpacing="2" FontAttributes="Bold" TextColor="LightBlue" HorizontalOptions="Center" FontSize="20"/>
 
                 <Grid x:Name="TableroJugadorGrid" RowSpacing="0" ColumnSpacing="0" HorizontalOptions="Center"/>
 
